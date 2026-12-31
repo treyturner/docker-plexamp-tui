@@ -1,0 +1,48 @@
+name: Qualify Plexamp TUI
+description: Resolve the reviewed source and smoke one native image
+inputs:
+  upstream-ref:
+    description: Optional upstream tag or branch
+    default: ''
+  shipment:
+    description: Retain the tested index for main delivery
+    default: 'false'
+outputs:
+  ref:
+    description: Selected upstream ref
+    value: ${{ steps.source.outputs.ref }}
+  commit:
+    description: Peeled upstream commit
+    value: ${{ steps.source.outputs.commit }}
+  attempt:
+    description: Original qualification attempt
+    value: ${{ steps.source.outputs.attempt }}
+  shipment:
+    description: Retained artifact ID
+    value: ${{ steps.image.outputs.shipment-id }}
+  checksum:
+    description: Acceptance receipt SHA-256
+    value: ${{ steps.image.outputs.receipt-sha256 }}
+runs:
+  using: composite
+  steps:
+    - name: Resolve upstream source
+      id: source
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        REF: ${{ inputs.upstream-ref }}
+      run: bash .github/scripts/resolve.sh "$REF"
+
+    - name: Build and test Plexamp TUI
+      id: image
+      uses: treyturner/gha/actions/container-build-test@c07e6bc4284b7aef2a476d954785c9ecd94acee1
+      with:
+        image: plexamp-tui:ci
+        platforms: linux/amd64
+        cache-scope: plexamp-tui
+        build-args: UPSTREAM_REF=${{ steps.source.outputs.ref }}
+        upstream-commit: ${{ steps.source.outputs.commit }}
+        expected-version: ${{ steps.source.outputs.ref }}
+        test-path: .github/scripts/smoke.sh
+        shipment: ${{ inputs.shipment }}

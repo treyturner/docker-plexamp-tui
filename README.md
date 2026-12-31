@@ -2,7 +2,7 @@
 
 Container image for [treyturner/plexamp-tui](https://github.com/treyturner/plexamp-tui), a fork of @spiercey's terminal UI for controlling Plexamp headless players.
 ## Image highlights
-- Reproducible build from upstream refs (tags or branches) via configurable build args (defaults to `v0.3.0`).
+- Build from upstream refs (tags or branches) via configurable build args (defaults to `v0.3.0`).
 - Minimal Alpine runtime with a non-root user and bundled CA certificates.
 - First-run authentication helper that automatically launches `plexamp-tui --auth` when no Plex token is present.
 - Persistent configuration via `/home/app/.config/plexamp-tui` volume.
@@ -94,23 +94,38 @@ docker build \
 
 When you pass a value containing `/` (e.g., `feature/my-branch`), the build assumes it is an upstream branch and fetches `refs/heads/<value>` automatically. Prefix the ref explicitly (e.g., `refs/tags/...`) if you need to target another namespace.
 
-The build stage compiles the Go binary with CGO disabled and ships it in a minimal Alpine base image.
+The Go build enables CGO for SQLite support in the favorites database. For a
+pinned build, pass `UPSTREAM_COMMIT` with the full commit SHA. The builder
+fetches the archive by commit and checks the Git archive header. Custom
+tarballs are for local builds and cannot be combined with a commit pin.
 
 ## Continuous integration & delivery
-GitHub Actions automation lives under `.github/workflows/`:
-- `Build and test PR` builds the Docker image for pull requests, tags it with `vX.Y.Z-pr<number>` and a run-specific suffix, then executes the smoke test.
-- `Build and publish dev` runs on pushes to `main` (or manually with a custom upstream ref). It builds the image, runs the smoke test, and pushes tags like `vX.Y.Z-dev` and `vX.Y.Z-dev-<run-id>` to Docker Hub and GHCR.
-- `Promote tag` retags an existing `-dev` image to a release (`vX.Y.Z`) and optionally `latest` using `docker buildx imagetools create`.
 
-Each workflow relies on composite actions in `.github/actions/`:
-- `build` computes tag names, configures Buildx, and performs the Docker build.
-- `test` runs the smoke test against the built image.
-- `publish` authenticates with registries and pushes the requested references.
+Pull requests, main pushes and manual builds use the Dockerfile's
+`UPSTREAM_REF` unless a manual override is supplied. Use a bare tag such
+as `v0.3.0`, an explicit branch like `refs/heads/main`, or a branch path
+like `feature/my-branch`. CI resolves the exact upstream commit before
+building one Linux amd64 image.
 
-## Versioning & tags
-- `UPSTREAM_REF` (default `v0.3.0`) determines which `plexamp-tui` ref (tag or branch) is bundled.
-- Dev builds are tagged using a sanitized version of the upstream ref (e.g., `v0.3.0-dev` or `feature-my-branch-dev`) plus a unique run suffix for traceability.
-- Release tags are promoted from dev builds once validated, ensuring identical image digests across registries.
+The [smoke test](.github/scripts/smoke.sh) checks help, launches the real
+entrypoint with disposable settings, verifies the SQLite database, displays
+a track from a loopback player and sends the pause key. It needs no Plex
+account or outbound network. PRs and dispatches off main only run checks.
+
+A separate job on main copies the tested index to GHCR, Docker Hub and
+Forgejo. It stages `<ref>-dev-<run>.<attempt>`, verifies all three copies
+and updates `<ref>-dev`. Branches keep their normalized names such as
+`feature-my-branch-dev`. A branch cannot claim a release-shaped alias.
+
+A stable GitHub release (`vX.Y.Z`) matching the tested commit automatically
+refreshes its version tag with the same index. Only the newest stable
+release can advance `latest`, after all three version tags agree. Manual
+main builds follow the same policy. Branches and unreleased tags stop at
+dev.
+
+Rerun a failed delivery job to retry missing writes from the retained
+image. If main, the upstream ref or the current candidate has changed,
+use the newer run or start a fresh build.
 
 ## Troubleshooting
 - Make sure your terminal is prepared for a full-screen TUI; use `docker run -it` so the container has an interactive TTY.
