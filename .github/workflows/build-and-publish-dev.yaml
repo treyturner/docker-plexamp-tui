@@ -1,4 +1,4 @@
-name: Build and publish dev
+name: Build and publish
 
 on:
   push:
@@ -42,9 +42,10 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: treyturner/gha/actions/container-publish@89fe5fe3013c3e59842b43b45e5a557bfdf0dddb
+      - uses: treyturner/gha/actions/container-publish@3467dd2244040da96d0328808140f8d68a9bba7d
         with:
-          mode: dev-only
+          mode: mutable
+          named-dev: 'true'
           cache-scope: plexamp-tui
           test-path: .github/scripts/smoke.sh
           upstream: treyturner/plexamp-tui

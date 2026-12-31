@@ -117,9 +117,11 @@ Forgejo. It stages `<ref>-dev-<run>.<attempt>`, verifies all three copies
 and updates `<ref>-dev`. Branches keep their normalized names such as
 `feature-my-branch-dev`. A branch cannot claim a release-shaped alias.
 
-Version and `latest` tags stay under the separate manual promotion workflow.
-Select the release version after dev delivery succeeds on all three
-registries. Only choose `latest` for the newest upstream stable release.
+A stable GitHub release (`vX.Y.Z`) matching the tested commit automatically
+refreshes its version tag with the same index. Only the newest stable
+release can advance `latest`, after all three version tags agree. Manual
+main builds follow the same policy. Branches and unreleased tags stop at
+dev.
 
 Rerun a failed delivery job to retry missing writes from the retained
 image. If main, the upstream ref or the current candidate has changed,
